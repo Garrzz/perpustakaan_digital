@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/png" href="logo.png">
+  <title>Peminjaman Buku</title>
+
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#111827; --card:#1f2937;
+      --muted:#64748b; --text:#e5e7eb;
+      --accent:#22c55e; --accent-2:#60a5fa;
+      --danger:#ef4444; --warn:#f59e0b;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:sans-serif;
+      background:linear-gradient(135deg,var(--bg),#020617); color:var(--text);}
+    .container{max-width:1100px;margin:36px auto;padding:0 16px}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+    .title{font-size:24px;font-weight:800}
+    .subtitle{color:var(--muted);font-size:14px}
+    .grid{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:980px){.grid{grid-template-columns:420px 1fr}}
+    .card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);
+      border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+    .card h2{margin:.2rem 0 1rem;font-size:18px}
+    label{font-size:13px;color:var(--muted);display:block;margin:6px 0}
+    input,select{width:100%;padding:12px;border-radius:12px;
+      border:1px solid rgba(255,255,255,.08);background:#0b1324;color:var(--text)}
+    input:focus,select:focus{border-color:var(--accent-2)}
+    button{border:0;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600}
+    .btn-primary{background:var(--accent);color:#052e16}
+    .btn-secondary{background:#0b1324;color:#e5e7eb;border:1px solid rgba(255,255,255,.08)}
+    .btn-danger{background:var(--danger);color:#210000}
+    .btn-warn{background:var(--warn);color:#1f1300}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;text-align:left;border-bottom:1px dashed rgba(255,255,255,.08)}
+    th{font-size:12px;color:var(--muted);text-transform:uppercase}
+    .badge{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;font-size:12px}
+    .badge.ok{background:rgba(34,197,94,.12);color:#b7f7c8}
+    .badge.late{background:rgba(239,68,68,.12);color:#fecaca}
+    .right{text-align:right}
+    .muted{color:var(--muted)}
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="title">Sistem Peminjaman Buku</div>
+      <div class="subtitle">Data disimpan di LocalStorage</div>
+    </div>
+    <div>
+      <button id="btnExportCSV" class="btn-secondary">Export CSV</button>
+      <button id="btnReset" class="btn-danger">Reset Semua Data</button>
+    </div>
+  </header>
+
+  <!-- Manajemen Buku -->
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>Daftar Buku</h2>
+      <button class="btn-primary" onclick="showBookForm()">Tambah Buku</button>
+    </div>
+    <table id="bookTable">
+      <thead><tr><th>Judul Buku</th><th class="right">Stok</th><th class="right">Aksi</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <div class="grid">
+    <!-- Form Peminjaman -->
+    <section class="card">
+      <h2>Tambah Peminjaman</h2>
+      <form id="loanForm">
+        <label>Nama Peminjam
+          <input required type="text" id="borrower" placeholder="cth: Andi"/>
+        </label>
+        <label>Kelas
+          <select id="kelas" required>
+            <option value="">— pilih kelas —</option>
+            <option>XII-RPL</option><option>XII-BDP</option><option>XII-OTKP</option>
+            <option>XI-RPL</option><option>XI-BDP</option><option>XI-OTKP</option>
+            <option>X-RPL</option><option>X-BDP</option><option>X-OTKP</option>
+          </select>
+        </label>
+        <label>Buku
+          <select id="book" required>
+            <option value="">— pilih buku —</option>
+          </select>
+        </label>
+        <label>Pelajaran / Guru
+          <input required type="text" id="subject" placeholder="cth: Matematika - Bu Sari"/>
+        </label>
+        <label>Jumlah Buku
+          <input required type="number" id="qty" min="1" value="1"/>
+        </label>
+
+        <label>Tgl Pinjam
+          <input required type="date" id="borrowDate"/>
+        </label>
+        <label>Jatuh Tempo
+          <input required type="date" id="dueDate"/>
+        </label>
+
+        <div style="margin-top:10px">
+          <button class="btn-primary" type="submit">Simpan</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Daftar Aktif -->
+    <section class="card">
+      <h2>Peminjaman Aktif</h2>
+      <table id="activeTable">
+        <thead>
+          <tr><th>Nama</th><th>Kelas</th><th>Buku</th><th>Guru</th>
+          <th class="right">Jumlah</th><th>Pinjam</th><th>Due</th><th>Status</th><th>Aksi</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- Riwayat -->
+  <section class="card" style="margin-top:16px">
+    <h2>Riwayat Pengembalian</h2>
+    <table id="historyTable">
+      <thead>
+        <tr><th>Nama</th><th>Kelas</th><th>Buku</th><th>Guru</th>
+        <th class="right">Jumlah</th><th>Pinjam</th><th>Due</th><th>Kembali</th><th>Denda</th><th>Aksi</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+// ==== Utils (pakai waktu LOKAL, bukan UTC) ====
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2,'0');
+const toInputDate = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays = (date, days) => {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() + days);
+  return d;
+};
+const todayStr = () => toInputDate(new Date());
+const fmtDate = d => new Date(d).toLocaleDateString('id-ID');
+const toIDR = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+
+// ==== Storage ====
+const KEY_BOOKS='books',KEY_ACTIVE='loans',KEY_HISTORY='history';
+let books=JSON.parse(localStorage.getItem(KEY_BOOKS)||'[]');
+let loans=JSON.parse(localStorage.getItem(KEY_ACTIVE)||'[]');
+let history=JSON.parse(localStorage.getItem(KEY_HISTORY)||'[]');
+
+const bookTBody=$("#bookTable tbody"),bookSelect=$("#book");
+const activeTBody=$("#activeTable tbody"),historyTBody=$("#historyTable tbody");
+const borrowDateEl=$("#borrowDate"), dueDateEl=$("#dueDate");
+
+function save(){
+  localStorage.setItem(KEY_BOOKS,JSON.stringify(books));
+  localStorage.setItem(KEY_ACTIVE,JSON.stringify(loans));
+  localStorage.setItem(KEY_HISTORY,JSON.stringify(history));
+}
+
+// ==== Render ====
+function renderBooks(){
+  bookTBody.innerHTML = books.map(b=>`
+    <tr>
+      <td>${b.title}</td>
+      <td class="right">${b.stock}</td>
+      <td class="right">
+        <button class="btn-secondary" onclick="editBook('${b.id}')">Edit</button>
+        <button class="btn-danger" onclick="deleteBook('${b.id}')">Hapus</button>
+      </td>
+    </tr>`).join('') || `<tr><td colspan="3" class="muted">Belum ada buku</td></tr>`;
+  bookSelect.innerHTML = `<option value="">— pilih buku —</option>` +
+    books.map(b=>`<option value="${b.id}">${b.title} (stok: ${b.stock})</option>`).join('');
+  save();
+}
+
+function renderLoans(){
+  activeTBody.innerHTML = loans.map(l=>{
+    const due = new Date(l.dueDate), now = new Date();
+    const late = Math.max(0, Math.ceil((now - due)/86400000));
+    const status = late>0 ? `<span class="badge late">Terlambat ${late}h</span>` : `<span class="badge ok">Aman</span>`;
+    return `<tr>
+      <td>${l.borrower}</td><td>${l.kelas}</td><td>${l.bookTitle}</td><td>${l.subject}</td>
+      <td class="right">${l.qty}</td><td>${fmtDate(l.borrowDate)}</td><td>${fmtDate(l.dueDate)}</td>
+      <td>${status}</td>
+      <td><button class="btn-primary" onclick="returnLoan('${l.id}')">Kembalikan</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="9" class="muted">Belum ada peminjaman</td></tr>`;
+
+  historyTBody.innerHTML = history.map(h=>`
+    <tr>
+      <td>${h.borrower}</td><td>${h.kelas}</td><td>${h.bookTitle}</td><td>${h.subject}</td>
+      <td class="right">${h.qty}</td><td>${fmtDate(h.borrowDate)}</td><td>${fmtDate(h.dueDate)}</td>
+      <td>${fmtDate(h.returnDate)}</td><td>${toIDR(h.fee)}</td>
+      <td><button class="btn-danger" onclick="deleteHistory('${h.id}')">Hapus</button></td>
+    </tr>`).join('') || `<tr><td colspan="10" class="muted">Belum ada riwayat</td></tr>`;
+
+  save();
+}
+
+renderBooks();
+renderLoans();
+
+// ==== Default & Auto-date (Hari ini + 4) ====
+function setDefaultDates(){
+  const now = new Date();
+  borrowDateEl.value = toInputDate(now);
+  dueDateEl.value = toInputDate(addDays(now, 4));
+}
+setDefaultDates();
+
+// kalau tanggal pinjam diganti, due otomatis +4 dari tanggal pinjam tsb
+borrowDateEl.addEventListener('change', ()=>{
+  if (!borrowDateEl.value) return;
+  const base = new Date(borrowDateEl.value + 'T00:00:00'); // pastikan lokal
+  dueDateEl.value = toInputDate(addDays(base, 4));
+});
+
+// ==== Buku ====
+function showBookForm(existing=null){
+  const title=prompt("Judul buku:",existing?.title||""); if(!title) return;
+  const stock=parseInt(prompt("Stok buku:",existing?.stock??1),10);
+  if(isNaN(stock)||stock<0) return alert("Stok tidak valid");
+  if(existing){ existing.title=title; existing.stock=stock; }
+  else{ books.push({id:crypto.randomUUID(),title,stock}); }
+  renderBooks();
+}
+function editBook(id){const b=books.find(x=>x.id===id); if(b) showBookForm(b);}
+function deleteBook(id){ if(confirm("Hapus buku?")){ books=books.filter(b=>b.id!==id); renderBooks(); }}
+
+// ==== Submit Peminjaman (PAKAI nilai input, tidak di-override) ====
+$("#loanForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const borrower=$("#borrower").value.trim(),
+        kelas=$("#kelas").value,
+        subject=$("#subject").value.trim(),
+        qty=Math.max(1,parseInt($("#qty").value,10)),
+        bookId=bookSelect.value;
+
+  const book=books.find(b=>b.id===bookId);
+  if(!book) return alert("Pilih buku dulu!");
+  if(qty>book.stock) return alert(`Stok tidak cukup! tersisa ${book.stock}`);
+
+  const borrowDate = borrowDateEl.value || todayStr();
+  const dueDate = dueDateEl.value || toInputDate(addDays(new Date(borrowDate+'T00:00:00'),4));
+
+  const loan={
+    id:crypto.randomUUID(), borrower, kelas, subject,
+    bookId, bookTitle:book.title, qty,
+    borrowDate, dueDate
+  };
+
+  loans.push(loan);
+  book.stock -= qty;
+  renderBooks(); renderLoans();
+  e.target.reset();
+  setDefaultDates(); // isi lagi default setelah reset
+});
+
+// ==== Kembalikan Buku ====
+window.returnLoan = id=>{
+  const l=loans.find(x=>x.id===id); if(!l) return;
+  const ret = prompt("Tanggal kembali (YYYY-MM-DD):", todayStr()); if(!ret) return;
+  const returnDate = new Date(ret), due = new Date(l.dueDate);
+  const late = Math.max(0, Math.ceil((returnDate - due)/86400000));
+  const fee = late * 500;
+
+  history.push({id:crypto.randomUUID(), ...l, returnDate: ret, lateDays: late, fee});
+
+  const book=books.find(b=>b.id===l.bookId); if(book) book.stock += l.qty;
+
+  loans = loans.filter(x=>x.id!==id);
+  renderBooks(); renderLoans();
+
+  alert(late>0 ? `Telat ${late} hari. Denda: ${toIDR(fee)}` : "Tepat waktu, tidak ada denda");
+};
+
+// ==== Hapus Riwayat ====
+window.deleteHistory = id=>{
+  if(confirm("Hapus riwayat ini?")){
+    history = history.filter(h=>h.id!==id);
+    renderLoans();
+  }
+};
+
+// ==== Export CSV (opsional) ====
+$("#btnExportCSV").addEventListener("click", ()=>{
+  const rows = [['Tipe','Nama','Kelas','Buku','Guru','Jumlah','Tgl Pinjam','Jatuh Tempo','Tgl Kembali','Telat (hari)','Denda']];
+  loans.forEach(l=>rows.push(['Aktif', l.borrower,l.kelas,l.bookTitle,l.subject,l.qty,l.borrowDate,l.dueDate,'','','']));
+  history.forEach(h=>rows.push(['Selesai', h.borrower,h.kelas,h.bookTitle,h.subject,h.qty,h.borrowDate,h.dueDate,h.returnDate,h.lateDays,h.fee]));
+  const csv = rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(',')).join('\n');
+  const blob = new Blob(["\ufeff"+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=`peminjaman_${todayStr()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+});
+
+// ==== Reset Semua Data ====
+$("#btnReset").addEventListener("click", ()=>{
+  if(confirm("Hapus SEMUA data (buku, pinjaman, riwayat)?")){
+    books=[]; loans=[]; history=[]; save(); renderBooks(); renderLoans(); setDefaultDates();
+  }
+});
+</script>
+</body>
+</html>
